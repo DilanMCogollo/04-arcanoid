@@ -1,0 +1,47 @@
+:root {
+  --footer-height: 2rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #111;
+  color: #aaa;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Escalado proporcional 4:3: el lado limitante es el ancho o el alto disponible. */
+canvas {
+  display: block;
+  width: min(100vw, calc((100vh - var(--footer-height)) * 4 / 3));
+  height: auto;
+  aspect-ratio: 4 / 3;
+  image-rendering: pixelated;
+  background: #000;
+}
+
+footer {
+  height: var(--footer-height);
+  line-height: var(--footer-height);
+  text-align: center;
+  font-size: 0.85rem;
+}

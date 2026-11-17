@@ -1,173 +1,150 @@
 # SPEC 01 — MVP jugable de Arkanoid
 
-> **Estado:** Borrador
-> **Depende de:** ninguna
+> **Estado:** Aprobado
+> **Depende de:** —
 > **Fecha:** 2026-11-16
-> **Objetivo:** Un juego de Arkanoid jugable en el navegador con un nivel, pala, pelota, ladrillos, vidas y puntuación, dibujado con primitivas de canvas.
-
-## Por qué existe esta spec
-
-El repo solo tiene assets, y varios tienen nombres incorrectos (ver `CLAUDE.md`).
-Faltan el PNG real del spritesheet y el sonido de rebote.
-Este MVP no depende de ningún asset: todo se dibuja con rectángulos y círculos de canvas.
-Así el juego se puede jugar ya, y los sprites y el audio se integran en specs posteriores.
+> **Objetivo:** Juego Arkanoid jugable en navegador con sprites: paleta, pelota, un nivel de ladrillos, puntuación, vidas, pausa y fin de partida.
 
 ## Alcance
 
 **Dentro:**
 
-- `index.html`, `style.css` y `game.js` en la raíz del repo, con script clásico (sin módulos).
-- Canvas lógico fijo de 800x600, escalado con CSS para caber en la ventana manteniendo la proporción.
-- Un único nivel fijo de 5 filas x 12 columnas de ladrillos.
-- Todos los ladrillos se rompen al primer impacto.
-- Puntos por fila: 50, 40, 30, 20, 10 (de arriba abajo).
-- 3 vidas.
-- Pelota de velocidad constante; el ángulo de rebote depende del punto de impacto en la pala.
-- Controles: flechas izquierda/derecha y `A`/`D` mueven la pala; el ratón también la mueve.
-- `Espacio` o clic lanzan la pelota; `P` pausa y reanuda.
-- HUD con puntuación y vidas dibujado en el canvas.
-- Pantallas de inicio (pelota sobre la pala), pausa, victoria y game over, todas dentro del canvas.
-- Reiniciar la partida con `Espacio` o clic desde victoria o game over.
+- `index.html`, `style.css` y `game.js` en la raíz del repo, sin dependencias ni build.
+- Uso del helper existente `assets/spritesheet.js` (sin modificarlo) y de `assets/spritesheet-breakout.png` para dibujar paleta, pelota, ladrillos y explosiones.
+- Canvas con resolución lógica fija de 800×600, centrado y escalado proporcionalmente a la ventana con CSS (`image-rendering: pixelated`).
+- Un único nivel fijo: 6 filas de ladrillos de color, uno por fila (sin `gray`), todos de 1 golpe.
+- Puntuación por ladrillo según fila (más arriba vale más).
+- 3 vidas. Al perder la pelota se pierde una vida y la pelota vuelve a la paleta.
+- Rebote en paleta con ángulo según punto de impacto (máximo 60° respecto a la vertical). Velocidad constante.
+- Controles: flechas izquierda/derecha y A/D, movimiento del ratón. Espacio o clic lanzan la pelota.
+- Pausa con tecla P y pausa automática al perder foco la pestaña.
+- Animación de explosión de 4 frames (`EXPLOSION_FRAMES`, `EXPLOSION_DURATION = 150` ms) al romper un ladrillo.
+- Pantallas dentro del canvas: cargando, inicio, pausa, game over y victoria. Reinicio desde game over y victoria.
+- HUD con puntuación y vidas.
+- Créditos de sprites en pie de página HTML bajo el canvas: "Sprites por Petraheim".
 
-**Fuera de alcance (para specs futuras):**
+**Fuera de alcance (specs futuros):**
 
-- Sprites del spritesheet y animaciones de explosión (`EXPLOSION_FRAMES`).
-- Sonido (incluido `sounds/break-sound.mp3`).
-- Persistencia de récord (localStorage).
-- Varios niveles o progresión.
-- Ladrillos con resistencia distinta (p. ej. gris de 2 golpes).
-- Aceleración progresiva de la pelota.
+- Sonido (`assets/sounds/ball-bounce.mp3` y `assets/sounds/break-sound.mp3` existen pero no se usan todavía).
+- Varios niveles.
+- Ladrillos `gray` (resistentes o indestructibles).
 - Power-ups.
-- Controles táctiles y soporte móvil.
-- Renombrar, mover o borrar los assets mal nombrados.
+- Aceleración progresiva de la pelota.
+- Persistencia (récord, ajustes).
+- Controles táctiles / soporte móvil.
+- Módulos ES o división del código en varios archivos JS.
 
 ## Modelo de datos
 
 ```js
-// Constantes del juego (game.js)
-const WIDTH = 800;
-const HEIGHT = 600;
-
-const PADDLE = { w: 100, h: 14, y: 560, speed: 480 };   // speed en px/s
-const BALL = { r: 7, speed: 360, maxBounceAngle: Math.PI / 3 }; // 60° desde la vertical
+// Constantes (game.js)
+const WIDTH = 800, HEIGHT = 600;
+const HUD_HEIGHT = 40;            // franja superior para puntuación y vidas
+const PADDLE = { w: 120, h: 14, y: 560, speed: 480 };   // speed en px/s (teclado)
+const BALL = { size: 12, speed: 360 };                  // px/s, constante
+const MAX_BOUNCE_ANGLE = Math.PI / 3;                   // 60°
 const LIVES = 3;
-
-const BRICKS = {
-  rows: 5,
-  cols: 12,
-  w: 56,
-  h: 20,
-  gap: 4,
-  offsetX: 42,   // (800 - (12*56 + 11*4)) / 2
-  offsetY: 60,   // deja espacio arriba para el HUD
-};
-
-// Una fila por color; nombres alineados con SPRITES.blocks del helper
-const ROWS = [
-  { color: 'red',     fill: '#e74c3c', points: 50 },
-  { color: 'yellow',  fill: '#f1c40f', points: 40 },
-  { color: 'cyan',    fill: '#1abc9c', points: 30 },
-  { color: 'magenta', fill: '#9b59b6', points: 20 },
-  { color: 'green',   fill: '#2ecc71', points: 10 },
+const BRICK = { cols: 10, w: 70, h: 24, gap: 4, top: 80, left: 32 };
+const ROWS = [                    // de arriba abajo
+  { color: 'red',     points: 60 },
+  { color: 'magenta', points: 50 },
+  { color: 'hotpink', points: 40 },
+  { color: 'yellow',  points: 30 },
+  { color: 'cyan',    points: 20 },
+  { color: 'green',   points: 10 },
 ];
 
-// Estado mutable de la partida
+// Estado mutable
 const state = {
-  phase: 'ready',          // 'ready' | 'playing' | 'paused' | 'won' | 'gameover'
+  screen: 'loading',  // 'loading' | 'error' | 'start' | 'serve' | 'playing' | 'paused' | 'gameover' | 'win'
   score: 0,
   lives: LIVES,
-  paddle: { x: 350 },      // borde izquierdo; y fijo en PADDLE.y
-  ball: { x: 0, y: 0, vx: 0, vy: 0 },
-  bricks: [],              // { x, y, w, h, row, alive }
+  paddle: { x },                  // borde izquierdo; y fija en PADDLE.y
+  ball: { x, y, vx, vy },         // centro de la pelota; velocidad en px/s
+  bricks: [ /* { x, y, color, points, alive } */ ],
+  explosions: [ /* { x, y, color, start } */ ],  // start = timestamp ms
   input: { left: false, right: false, mouseX: null },
 };
 ```
 
 Convenciones:
 
-- Coordenadas lógicas del canvas (800x600), origen arriba a la izquierda.
-- Velocidades en píxeles por segundo; el loop usa `requestAnimationFrame` con delta time en segundos.
-- El delta time se limita a 1/30 s por frame, para evitar saltos tras cambiar de pestaña.
-- La posición del ratón se convierte de píxeles de pantalla a coordenadas lógicas usando `getBoundingClientRect()`.
-- En fase `ready` la pelota se coloca centrada sobre la pala y la sigue.
+- Coordenadas en píxeles lógicos del canvas, origen arriba-izquierda.
+- Velocidades en px/s; el bucle usa `requestAnimationFrame` con delta time (dt limitado a 50 ms para evitar saltos tras pausas o pestañas en segundo plano).
+- En `serve` la pelota está pegada al centro de la paleta y se mueve con ella.
+- `paused` guarda la pantalla previa para volver a ella al reanudar.
 
 ## Plan de implementación
 
-1. Crear `index.html` con un `<canvas id="game" width="800" height="600">`, `style.css` que centra el canvas y lo escala manteniendo la proporción, y `game.js` con el loop `requestAnimationFrame` y delta time limitado. Prueba manual: abrir la página y ver el canvas con fondo oscuro, sin errores en consola.
-2. Añadir la pala: estado, dibujo y movimiento con flechas y `A`/`D`, limitada a los bordes del canvas. Prueba manual: la pala se mueve y no sale del canvas.
-3. Añadir control por ratón: `mousemove` sobre el canvas centra la pala en el cursor, con la conversión de coordenadas por escalado. Prueba manual: con la ventana redimensionada, la pala sigue al cursor exactamente.
-4. Añadir la pelota en fase `ready` pegada a la pala, lanzamiento con `Espacio` o clic (hacia arriba, ángulo aleatorio de ±15°), y rebote en paredes izquierda, derecha y superior. Prueba manual: la pelota sale y rebota en las tres paredes.
-5. Añadir rebote en la pala con ángulo según el punto de impacto: centro vertical, extremos hasta `maxBounceAngle`, módulo de velocidad constante. Prueba manual: golpear con un extremo desvía la pelota hacia ese lado.
-6. Añadir pérdida de vida al salir la pelota por abajo: resta una vida y vuelve a `ready`; con 0 vidas pasa a `gameover`. Dibujar el HUD con puntuación y vidas. Prueba manual: dejar caer la pelota 3 veces lleva a game over.
-7. Añadir ladrillos: generar la rejilla desde `BRICKS` y `ROWS`, dibujarlos, y detectar colisión círculo-rectángulo. Al impactar, el ladrillo pasa a `alive: false`, se suman sus puntos y la pelota invierte el eje de menor penetración. Como máximo se rompe un ladrillo por frame. Prueba manual: romper ladrillos suma los puntos de su fila.
-8. Añadir victoria (todos los ladrillos rotos pasa a `won`), pausa con `P` (alterna `playing` y `paused`), y textos superpuestos para `ready`, `paused`, `won` y `gameover`. Prueba manual: cada fase muestra su texto.
-9. Añadir reinicio: `Espacio` o clic en `won` o `gameover` restaura puntuación, vidas, ladrillos y pala, y vuelve a `ready`. Prueba manual: tras un game over se puede jugar otra partida completa.
+1. Crear `index.html` (canvas 800×600, pie con créditos, `<script>` de `assets/spritesheet.js` y luego `game.js`) y `style.css` (fondo oscuro, canvas centrado y escalado proporcional, `image-rendering: pixelated`). `game.js` solo pinta el fondo. Prueba: servir con `python -m http.server`, ver el canvas centrado que se escala al redimensionar.
+2. Bucle de juego con `requestAnimationFrame` y delta time. Llamar a `loadSpritesheet`: pantalla `loading` mientras carga, `start` al terminar. Si la imagen falla (`img.onerror`), pantalla `error` con mensaje. Prueba: ver "Pulsa espacio o haz clic para empezar".
+3. Paleta: dibujo con `drawSprite(ctx, 'paddle', ...)`, movimiento con teclado (flechas, A/D) y ratón (coordenadas convertidas a espacio lógico según el escalado), limitada a los bordes. Prueba: mover la paleta con ambos métodos.
+4. Pelota: estado `serve` pegada a la paleta, lanzamiento con espacio o clic, movimiento, rebote en paredes laterales y techo (bajo el HUD). Si cae bajo la paleta vuelve a `serve`. Prueba: lanzar y ver rebotes.
+5. Rebote en paleta con ángulo según punto de impacto (centro vertical, bordes hasta 60°), manteniendo la velocidad constante. Prueba: golpear con el centro y con los bordes.
+6. Ladrillos: generar la rejilla de 6×10 desde `ROWS` y `BRICK`, dibujarlos con `drawSprite(ctx, 'block_<color>', ...)`. Colisión pelota-ladrillo (AABB, invertir `vx` o `vy` según el lado de menor penetración, un ladrillo por frame). Prueba: los ladrillos desaparecen al golpearlos.
+7. Explosiones: al romper un ladrillo añadir entrada a `state.explosions` y dibujar el frame `Math.floor(elapsed / (EXPLOSION_DURATION / 4))` con `drawFrame`; eliminarla al pasar `EXPLOSION_DURATION`. Prueba: ver la animación del color correcto.
+8. Puntuación y vidas: sumar `points` al romper, restar vida al perder la pelota, HUD con puntuación (izquierda) y vidas (derecha). `gameover` con 0 vidas, `win` sin ladrillos vivos. Espacio o clic en esas pantallas reinicia (puntuación 0, 3 vidas, rejilla completa). Prueba: perder 3 vidas y ganar.
+9. Pausa: tecla P alterna `paused` en `serve`/`playing`; evento `blur` y `visibilitychange` (oculta) pausan. Overlay "PAUSA" sobre el juego congelado. Prueba: pulsar P y cambiar de pestaña.
 
 ## Criterios de aceptación
 
-- [ ] Servir la carpeta con `python -m http.server` y abrir `http://localhost:8000` carga el juego sin errores en la consola.
-- [ ] El juego no carga ningún archivo de `sounds/` ni ningún spritesheet.
-- [ ] El canvas mantiene la proporción 4:3 y cabe completo en la ventana al redimensionarla.
-- [ ] Las flechas izquierda/derecha y `A`/`D` mueven la pala.
-- [ ] Mover el ratón sobre el canvas centra la pala en el cursor, también con la ventana redimensionada.
-- [ ] La pala nunca sale de los bordes del canvas.
-- [ ] Al cargar, la pelota está quieta sobre la pala y se muestra un texto indicando cómo lanzarla.
-- [ ] `Espacio` y clic lanzan la pelota desde la fase `ready`.
-- [ ] La pelota rebota en las paredes izquierda, derecha y superior.
-- [ ] Golpear la pelota con el extremo izquierdo de la pala la envía hacia la izquierda, y con el derecho hacia la derecha.
-- [ ] La rapidez de la pelota es la misma antes y después de cualquier rebote.
-- [ ] Hay 60 ladrillos en 5 filas de 12, con un color distinto por fila.
-- [ ] Romper un ladrillo lo elimina y suma 50, 40, 30, 20 o 10 puntos según su fila (de arriba abajo).
-- [ ] El HUD muestra la puntuación y las vidas actuales.
-- [ ] La partida empieza con 3 vidas.
-- [ ] Si la pelota sale por abajo se pierde una vida y la pelota vuelve a la pala.
-- [ ] Perder la tercera vida muestra la pantalla de game over con la puntuación final.
-- [ ] Romper los 60 ladrillos muestra la pantalla de victoria con la puntuación final (1800 puntos).
-- [ ] `P` pausa la partida y la pelota y la pala se detienen; pulsar `P` otra vez la reanuda.
-- [ ] Desde victoria o game over, `Espacio` o clic reinician con 0 puntos, 3 vidas y los 60 ladrillos.
-- [ ] Cambiar de pestaña y volver no hace que la pelota atraviese ladrillos ni paredes.
+- [ ] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
+- [ ] No hay dependencias externas: ningún `<script>` ni `<link>` apunta fuera del repo.
+- [ ] La paleta, la pelota y los ladrillos se dibujan con sprites del spritesheet, no con formas.
+- [ ] Si `assets/spritesheet-breakout.png` no carga, se muestra un mensaje de error en el canvas.
+- [ ] El canvas se escala manteniendo 4:3 al redimensionar la ventana, sin barras de scroll.
+- [ ] La paleta se mueve con flechas, con A/D y con el ratón, y nunca sale del canvas.
+- [ ] La pelota empieza pegada a la paleta y sale al pulsar espacio o hacer clic.
+- [ ] La pelota rebota en paredes laterales y techo; golpear el centro de la paleta la manda casi vertical y los bordes con más ángulo.
+- [ ] La rapidez de la pelota es la misma tras cualquier rebote.
+- [ ] Hay 60 ladrillos en 6 filas de color: red, magenta, hotpink, yellow, cyan, green (de arriba abajo).
+- [ ] Romper un ladrillo red suma 60 puntos y uno green suma 10.
+- [ ] Al romper un ladrillo se ve una animación de 4 frames de su color durante ~150 ms.
+- [ ] El HUD muestra puntuación y vidas en todo momento durante la partida.
+- [ ] Perder la pelota resta 1 vida y la devuelve a la paleta; con 0 vidas aparece la pantalla de game over.
+- [ ] Romper los 60 ladrillos muestra la pantalla de victoria.
+- [ ] Desde game over y victoria, espacio o clic reinicia con 0 puntos, 3 vidas y la rejilla completa.
+- [ ] La tecla P pausa y reanuda; cambiar de pestaña pausa el juego.
+- [ ] Bajo el canvas aparece el texto "Sprites por Petraheim".
+- [ ] No se reproduce ningún sonido.
 
 ## Decisiones
 
-- **Sí:** primitivas de canvas en lugar de sprites. El PNG real del spritesheet no existe en el repo.
-- **No:** sprites con fallback a primitivas. Duplica el código de dibujo y los casos a probar; los sprites van en otra spec.
-- **Sí:** tres archivos (`index.html`, `style.css`, `game.js`) con script clásico. Simple y sin dependencias.
-- **No:** ES modules en `src/`. Fragmentación innecesaria para el tamaño del MVP.
-- **No:** todo en un solo `index.html`. Mezcla estructura, estilo y lógica.
-- **Sí:** canvas lógico fijo de 800x600 escalado con CSS. Las coordenadas del juego no dependen del tamaño de ventana.
-- **No:** canvas a pantalla completa con layout recalculado. Más complejo sin beneficio para el MVP.
-- **Sí:** 5 filas x 12 columnas con colores alineados a los nombres de `SPRITES.blocks`. Facilita migrar a sprites después.
-- **Sí:** todos los ladrillos de 1 golpe. Mantiene el modelo de ladrillo mínimo (`alive`).
-- **No:** ladrillo gris de 2 golpes. Se deja para una spec posterior.
-- **Sí:** velocidad constante con ángulo según el impacto en la pala. Da control al jugador sin ajustar dificultad.
-- **No:** aceleración progresiva. Requiere ajuste de dificultad; se deja para otra spec.
-- **Sí:** teclado y ratón. Cubre escritorio, que es el objetivo del MVP.
-- **No:** controles táctiles. Implican pruebas en móvil; otra spec.
-- **Sí:** el clic también lanza la pelota y reinicia. Quien juega con ratón no necesita el teclado.
-- **No:** sonido ni persistencia de récord. Fuera del MVP por decisión explícita.
-- **Sí:** delta time limitado a 1/30 s. Evita que la pelota atraviese objetos tras pausas largas del navegador.
-- **Sí:** como máximo un ladrillo roto por frame. Evita dobles inversiones de dirección al golpear entre dos ladrillos.
-- **Sí:** no tocar los assets mal nombrados. `CLAUDE.md` exige confirmar con el usuario antes de renombrarlos.
+- **Sí:** sprites de `assets/spritesheet-breakout.png` vía el helper existente. Los assets ya están en `assets/` con nombres correctos.
+- **No:** modificar `assets/spritesheet.js`. Se usa tal cual; si hace falta lógica extra va en `game.js`.
+- **Sí:** `index.html` + `style.css` + `game.js` con script clásico. Simple para un MVP sin build.
+- **No:** módulos ES. Más archivos sin beneficio real en este tamaño.
+- **Sí:** canvas lógico 800×600 escalado por CSS. Física independiente del tamaño de ventana.
+- **No:** pantalla completa con física adaptable. Complejidad innecesaria.
+- **Sí:** ángulo de rebote según punto de impacto, velocidad constante. Da control al jugador sin complicar el balance.
+- **No:** aceleración progresiva. Otro spec si se quiere más dificultad.
+- **Sí:** 1 nivel, 3 vidas, puntuación por fila.
+- **No:** ladrillos `gray`. Requieren estado de vida o reglas de victoria especiales.
+- **Sí:** explosión de 4 frames. Los frames ya están mapeados en el helper.
+- **No:** sonido en este spec. Decisión del usuario; los MP3 quedan para un spec posterior.
+- **No:** persistencia. Récord en localStorage queda para otro spec.
+- **Sí:** pausa con P y pausa automática al perder foco. Evita perder vidas al cambiar de pestaña.
+- **Sí:** créditos en pie de página HTML. El autor del spritesheet los pide.
+- **No:** controles táctiles. Fuera del MVP.
 
 ## Riesgos
 
 | Riesgo | Mitigación |
 | --- | --- |
-| La pelota atraviesa ladrillos o la pala a velocidad alta o con frames lentos | Delta time limitado a 1/30 s. Con 360 px/s el desplazamiento máximo por frame (12 px) es menor que la altura del ladrillo (20 px). |
-| La pelota queda atrapada dentro de la pala | Tras rebotar en la pala, forzar `vy < 0` y recolocar la pelota encima de la pala. |
-| La pelota rebota casi en horizontal y el juego se estanca | El ángulo máximo es 60° desde la vertical, así que siempre hay componente vertical. |
-| Coordenadas del ratón erróneas con el canvas escalado | Convertir con `getBoundingClientRect()` y la razón entre tamaño lógico y tamaño mostrado. |
+| Abrir con `file://` impide cargar el spritesheet en algunos navegadores | Documentar que se sirve por HTTP; pantalla `error` si la imagen falla. |
+| Túnel: la pelota atraviesa un ladrillo con dt grande | dt limitado a 50 ms; con 360 px/s el desplazamiento máximo (18 px) es menor que el alto del ladrillo (24 px). |
+| Coordenadas del ratón incorrectas al escalar el canvas | Convertir con `getBoundingClientRect()` y la proporción `WIDTH / rect.width`. |
+| Pelota atrapada en rebotes horizontales casi planos | El ángulo de salida de la paleta se limita a 60°, nunca horizontal. |
+| `CLAUDE.md` describe los assets como mal nombrados (ya no es cierto) | Fuera de este spec; el usuario decide si actualizarlo. |
 
-## Qué **no** entra en esta spec
+## Lo que **no** entra en este spec
 
-- Sprites y animaciones de explosión.
 - Sonido.
-- Récord persistente.
 - Varios niveles.
-- Ladrillos de varios golpes.
-- Aceleración de la pelota.
+- Ladrillos `gray`.
 - Power-ups.
-- Controles táctiles.
-- Cambios en los assets existentes.
+- Aceleración de la pelota.
+- Persistencia de récord o ajustes.
+- Soporte táctil / móvil.
 
-Cada uno de estos, si llega, va en su propia spec.
+Cada uno, si llega, va en su propio spec.
