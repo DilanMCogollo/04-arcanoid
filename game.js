@@ -24,6 +24,11 @@ const ROWS = [                    // de arriba abajo
 ];
 const EXPLOSION_FRAME_MS = EXPLOSION_DURATION;      // 150 ms por frame (del helper)
 const EXPLOSION_TOTAL_MS = EXPLOSION_FRAME_MS * 4;  // 600 ms
+const SOUND_VOLUME = 0.5;
+const SOUND_URLS = {
+  bounce: 'assets/sounds/ball-bounce.mp3',
+  break:  'assets/sounds/break-sound.mp3',
+};
 
 function createBricks() {
   const bricks = [];
@@ -54,6 +59,7 @@ const state = {
   bricks: createBricks(),                  // { x, y, color, points, alive }
   explosions: [],                          // { x, y, color, elapsed } — elapsed en ms
   prevScreen: null,                        // pantalla a la que vuelve 'paused' al reanudar
+  muted: false,                            // alterna con la tecla M; no persiste
   input: { left: false, right: false, mouseX: null },
 };
 
@@ -81,6 +87,27 @@ function loadAssets() {
     if (state.screen === 'loading') state.screen = 'error';
   };
   probe.src = SPRITESHEET_URL;
+}
+
+// ---------------------------------------------------------------------------
+// Sonido
+// ---------------------------------------------------------------------------
+
+// Audios precargados: { bounce, break }. Si un MP3 no carga, el juego sigue sin él.
+const sounds = {};
+for (const [name, url] of Object.entries(SOUND_URLS)) {
+  const audio = new Audio(url);
+  audio.preload = 'auto';
+  sounds[name] = audio;
+}
+
+// Cada disparo clona el audio precargado para que los sonidos seguidos se superpongan.
+// Los rechazos de play() (autoplay bloqueado, archivo ausente) se ignoran.
+function playSound(name) {
+  if (state.muted) return;
+  const audio = sounds[name].cloneNode();
+  audio.volume = SOUND_VOLUME;
+  audio.play().catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +156,7 @@ window.addEventListener('keydown', (e) => {
     if (state.screen === 'paused') resume();
     else pause();
   }
+  else if (e.key === 'm' || e.key === 'M') state.muted = !state.muted;   // en cualquier pantalla
   else return;
   e.preventDefault();
 });
@@ -194,13 +222,14 @@ function launchBall() {
 
 // El ángulo de salida depende del punto de impacto: centro = vertical,
 // bordes = MAX_BOUNCE_ANGLE. La rapidez se mantiene en BALL.speed.
+// Devuelve true si hubo rebote.
 function bounceOffPaddle() {
   const { ball, paddle } = state;
   const r = BALL.size / 2;
 
-  if (ball.vy <= 0) return;   // solo cuando baja
-  if (ball.x + r < paddle.x || ball.x - r > paddle.x + PADDLE.w) return;
-  if (ball.y + r < PADDLE.y || ball.y - r > PADDLE.y + PADDLE.h) return;
+  if (ball.vy <= 0) return false;   // solo cuando baja
+  if (ball.x + r < paddle.x || ball.x - r > paddle.x + PADDLE.w) return false;
+  if (ball.y + r < PADDLE.y || ball.y - r > PADDLE.y + PADDLE.h) return false;
 
   const offset = (ball.x - (paddle.x + PADDLE.w / 2)) / (PADDLE.w / 2);
   const angle = Math.max(-1, Math.min(1, offset)) * MAX_BOUNCE_ANGLE;
@@ -208,6 +237,7 @@ function bounceOffPaddle() {
   ball.vx = BALL.speed * Math.sin(angle);
   ball.vy = -BALL.speed * Math.cos(angle);
   ball.y = PADDLE.y - r;
+  return true;
 }
 
 // Colisión AABB pelota-ladrillo, como mucho un ladrillo por frame. Rebota en el
@@ -248,23 +278,30 @@ function updateBall(dt) {
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
 
+  // Como mucho un sonido por frame: la rotura de ladrillo tiene prioridad sobre el rebote.
+  let bounced = false;
+
   // Paredes laterales
   if (ball.x - r < 0) {
     ball.x = r;
     ball.vx = Math.abs(ball.vx);
+    bounced = true;
   } else if (ball.x + r > WIDTH) {
     ball.x = WIDTH - r;
     ball.vx = -Math.abs(ball.vx);
+    bounced = true;
   }
 
   // Techo (bajo el HUD)
   if (ball.y - r < HUD_HEIGHT) {
     ball.y = HUD_HEIGHT + r;
     ball.vy = Math.abs(ball.vy);
+    bounced = true;
   }
 
   const broken = hitBrick();
   if (broken) {
+    playSound('break');
     state.score += broken.points;
     state.explosions.push({ x: broken.x, y: broken.y, color: broken.color, elapsed: 0 });
     if (!state.bricks.some((b) => b.alive)) {
@@ -272,7 +309,8 @@ function updateBall(dt) {
       return;
     }
   }
-  bounceOffPaddle();
+  if (bounceOffPaddle()) bounced = true;
+  if (bounced && !broken) playSound('bounce');
 
   // Pelota perdida: sale por debajo del canvas
   if (ball.y - r > HEIGHT) {
@@ -321,6 +359,10 @@ function drawHud() {
   ctx.fillText(`PUNTOS ${state.score}`, 16, HUD_HEIGHT / 2);
   ctx.textAlign = 'right';
   ctx.fillText(`VIDAS ${state.lives}`, WIDTH - 16, HUD_HEIGHT / 2);
+  if (state.muted) {
+    ctx.textAlign = 'center';
+    ctx.fillText('SILENCIO', WIDTH / 2, HUD_HEIGHT / 2);
+  }
 
   ctx.fillStyle = '#333';
   ctx.fillRect(0, HUD_HEIGHT - 1, WIDTH, 1);

@@ -1,6 +1,6 @@
 # SPEC 03 — Sonidos de rebote y rotura de ladrillos
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-12-14
 > **Objetivo:** La pelota reproduce `ball-bounce.mp3` al rebotar en paredes, techo y paleta, y `break-sound.mp3` al romper un ladrillo, con la tecla M para silenciar.
@@ -66,21 +66,21 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
-- [ ] `index.html`, `style.css` y `assets/spritesheet.js` no tienen cambios (`git diff` vacío para esos archivos).
-- [ ] Al rebotar la pelota en la pared izquierda, la pared derecha o el techo suena `ball-bounce.mp3`.
-- [ ] Al rebotar la pelota en la paleta suena `ball-bounce.mp3`.
-- [ ] Al romper un ladrillo suena `break-sound.mp3` y no suena `ball-bounce.mp3`.
-- [ ] Al romper el último ladrillo suena `break-sound.mp3` antes de la pantalla de victoria.
-- [ ] Dos ladrillos rotos en rápida sucesión producen dos sonidos superpuestos; el segundo no corta al primero.
-- [ ] Lanzar la pelota con espacio o clic no produce sonido.
-- [ ] Perder la pelota no produce sonido.
-- [ ] Pulsar M silencia todos los sonidos y muestra `SILENCIO` centrado en el HUD.
-- [ ] Pulsar M otra vez reactiva los sonidos y oculta `SILENCIO`.
-- [ ] La tecla M funciona en `start`, `serve`, `playing`, `paused`, `gameover` y `win`.
-- [ ] Reiniciar la partida no cambia el estado de silencio.
-- [ ] Recargar la página deja el sonido activado.
-- [ ] Renombrando temporalmente un MP3, el juego carga y se juega sin errores visibles; solo falta ese sonido.
+- [X] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
+- [X] `index.html`, `style.css` y `assets/spritesheet.js` no tienen cambios (`git diff` vacío para esos archivos).
+- [X] Al rebotar la pelota en la pared izquierda, la pared derecha o el techo suena `ball-bounce.mp3`.
+- [X] Al rebotar la pelota en la paleta suena `ball-bounce.mp3`.
+- [X] Al romper un ladrillo suena `break-sound.mp3` y no suena `ball-bounce.mp3`.
+- [X] Al romper el último ladrillo suena `break-sound.mp3` antes de la pantalla de victoria.
+- [X] Dos ladrillos rotos en rápida sucesión producen dos sonidos superpuestos; el segundo no corta al primero.
+- [X] Lanzar la pelota con espacio o clic no produce sonido.
+- [X] Perder la pelota no produce sonido.
+- [X] Pulsar M silencia todos los sonidos y muestra `SILENCIO` centrado en el HUD.
+- [X] Pulsar M otra vez reactiva los sonidos y oculta `SILENCIO`.
+- [X] La tecla M funciona en `start`, `serve`, `playing`, `paused`, `gameover` y `win`.
+- [X] Reiniciar la partida no cambia el estado de silencio.
+- [X] Recargar la página deja el sonido activado.
+- [X] Renombrando temporalmente un MP3, el juego carga y se juega sin errores visibles; solo falta ese sonido.
 
 ## Decisiones
 
