@@ -1,6 +1,6 @@
 # SPEC 02 — Animación de explosión al romper ladrillos
 
-> **Estado:** Borrador
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-14
 > **Objetivo:** Al romper un ladrillo se reproduce en su lugar la animación de explosión de 4 frames de su color, y la victoria espera a que termine la última.
@@ -59,19 +59,19 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
-- [ ] `assets/spritesheet.js` no tiene cambios (`git diff` vacío para ese archivo).
-- [ ] Al romper un ladrillo aparece en su posición una animación de 4 frames del mismo color que el ladrillo.
-- [ ] La animación dura 600 ms (150 ms por frame) y luego desaparece.
-- [ ] La explosión ocupa el mismo rectángulo que ocupaba el ladrillo.
-- [ ] La pelota atraviesa la zona de una explosión sin rebotar.
-- [ ] Los puntos se suman en el momento del impacto, no al terminar la animación.
-- [ ] Romper dos ladrillos seguidos muestra dos explosiones simultáneas.
-- [ ] Al pulsar P durante una explosión, la animación queda congelada y continúa al reanudar.
-- [ ] Al perder una vida con una explosión activa, la explosión termina su animación en `serve`.
-- [ ] Al romper el último ladrillo la pelota desaparece, se ve la explosión completa y después la pantalla de victoria.
-- [ ] Durante `clearing` no se puede perder una vida.
-- [ ] Reiniciar desde victoria o game over no muestra explosiones residuales.
+- [X] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
+- [X] `assets/spritesheet.js` no tiene cambios (`git diff` vacío para ese archivo).
+- [X] Al romper un ladrillo aparece en su posición una animación de 4 frames del mismo color que el ladrillo.
+- [X] La animación dura 600 ms (150 ms por frame) y luego desaparece.
+- [X] La explosión ocupa el mismo rectángulo que ocupaba el ladrillo.
+- [X] La pelota atraviesa la zona de una explosión sin rebotar.
+- [X] Los puntos se suman en el momento del impacto, no al terminar la animación.
+- [X] Romper dos ladrillos seguidos muestra dos explosiones simultáneas.
+- [X] Al pulsar P durante una explosión, la animación queda congelada y continúa al reanudar.
+- [X] Al perder una vida con una explosión activa, la explosión termina su animación en `serve`.
+- [X] Al romper el último ladrillo la pelota desaparece, se ve la explosión completa y después la pantalla de victoria.
+- [X] Durante `clearing` no se puede perder una vida.
+- [X] Reiniciar desde victoria o game over no muestra explosiones residuales.
 
 ## Decisiones
 

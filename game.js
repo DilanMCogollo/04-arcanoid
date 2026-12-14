@@ -22,6 +22,8 @@ const ROWS = [                    // de arriba abajo
   { color: 'cyan',    points: 20 },
   { color: 'green',   points: 10 },
 ];
+const EXPLOSION_FRAME_MS = EXPLOSION_DURATION;      // 150 ms por frame (del helper)
+const EXPLOSION_TOTAL_MS = EXPLOSION_FRAME_MS * 4;  // 600 ms
 
 function createBricks() {
   const bricks = [];
@@ -44,12 +46,13 @@ function createBricks() {
 // ---------------------------------------------------------------------------
 
 const state = {
-  screen: 'loading',  // 'loading' | 'error' | 'start' | 'serve' | 'playing' | 'paused' | 'gameover' | 'win'
+  screen: 'loading',  // 'loading' | 'error' | 'start' | 'serve' | 'playing' | 'paused' | 'clearing' | 'gameover' | 'win'
   score: 0,
   lives: LIVES,
   paddle: { x: (WIDTH - PADDLE.w) / 2 },   // borde izquierdo; y fija en PADDLE.y
   ball: { x: 0, y: 0, vx: 0, vy: 0 },      // centro de la pelota; velocidad en px/s
   bricks: createBricks(),                  // { x, y, color, points, alive }
+  explosions: [],                          // { x, y, color, elapsed } — elapsed en ms
   prevScreen: null,                        // pantalla a la que vuelve 'paused' al reanudar
   input: { left: false, right: false, mouseX: null },
 };
@@ -98,6 +101,7 @@ function resetGame() {
   state.score = 0;
   state.lives = LIVES;
   state.bricks = createBricks();
+  state.explosions = [];
   state.paddle.x = (WIDTH - PADDLE.w) / 2;
   state.screen = 'serve';
 }
@@ -262,8 +266,9 @@ function updateBall(dt) {
   const broken = hitBrick();
   if (broken) {
     state.score += broken.points;
+    state.explosions.push({ x: broken.x, y: broken.y, color: broken.color, elapsed: 0 });
     if (!state.bricks.some((b) => b.alive)) {
-      state.screen = 'win';
+      state.screen = 'clearing';  // pelota oculta y quieta hasta que acaben las explosiones
       return;
     }
   }
@@ -276,8 +281,20 @@ function updateBall(dt) {
   }
 }
 
+// Avanza las explosiones (dt en s, elapsed en ms) y elimina las terminadas.
+function updateExplosions(dt) {
+  for (const explosion of state.explosions) explosion.elapsed += dt * 1000;
+  state.explosions = state.explosions.filter((e) => e.elapsed < EXPLOSION_TOTAL_MS);
+}
+
 function update(dt) {
+  if (state.screen === 'clearing') {
+    updateExplosions(dt);
+    if (state.explosions.length === 0) state.screen = 'win';
+    return;
+  }
   if (!isInGame()) return;
+  updateExplosions(dt);
   updatePaddle(dt);
 
   if (state.screen === 'playing') updateBall(dt);
@@ -309,12 +326,18 @@ function drawHud() {
   ctx.fillRect(0, HUD_HEIGHT - 1, WIDTH, 1);
 }
 
-function drawGame() {
+function drawGame(showBall = true) {
   for (const brick of state.bricks) {
     if (brick.alive) drawSprite(ctx, `block_${brick.color}`, brick.x, brick.y, BRICK.w, BRICK.h);
   }
+  for (const explosion of state.explosions) {
+    const frame = Math.min(Math.floor(explosion.elapsed / EXPLOSION_FRAME_MS), 3);
+    drawFrame(ctx, EXPLOSION_FRAMES[explosion.color][frame], explosion.x, explosion.y, BRICK.w, BRICK.h);
+  }
   drawSprite(ctx, 'paddle', state.paddle.x, PADDLE.y, PADDLE.w, PADDLE.h);
-  drawSprite(ctx, 'ball', state.ball.x - BALL.size / 2, state.ball.y - BALL.size / 2, BALL.size, BALL.size);
+  if (showBall) {
+    drawSprite(ctx, 'ball', state.ball.x - BALL.size / 2, state.ball.y - BALL.size / 2, BALL.size, BALL.size);
+  }
   drawHud();
 }
 
@@ -349,6 +372,9 @@ function render() {
     case 'paused':
       drawGame();
       drawOverlay('PAUSA', 'Pulsa P para continuar', '#fff');
+      break;
+    case 'clearing':
+      drawGame(false);
       break;
     case 'gameover':
       drawGame();
