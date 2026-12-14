@@ -1,6 +1,6 @@
 # SPEC 01 — MVP jugable de Arkanoid
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** —
 > **Fecha:** 2026-11-16
 > **Objetivo:** Juego Arkanoid jugable en navegador con sprites: paleta, pelota, un nivel de ladrillos, puntuación, vidas, pausa y fin de partida.
@@ -10,7 +10,7 @@
 **Dentro:**
 
 - `index.html`, `style.css` y `game.js` en la raíz del repo, sin dependencias ni build.
-- Uso del helper existente `assets/spritesheet.js` (sin modificarlo) y de `assets/spritesheet-breakout.png` para dibujar paleta, pelota, ladrillos y explosiones.
+- Uso del helper existente `assets/spritesheet.js` (sin modificarlo) y de `assets/spritesheet-breakout.png` para dibujar paleta, pelota y ladrillos.
 - Canvas con resolución lógica fija de 800×600, centrado y escalado proporcionalmente a la ventana con CSS (`image-rendering: pixelated`).
 - Un único nivel fijo: 6 filas de ladrillos de color, uno por fila (sin `gray`), todos de 1 golpe.
 - Puntuación por ladrillo según fila (más arriba vale más).
@@ -18,7 +18,6 @@
 - Rebote en paleta con ángulo según punto de impacto (máximo 60° respecto a la vertical). Velocidad constante.
 - Controles: flechas izquierda/derecha y A/D, movimiento del ratón. Espacio o clic lanzan la pelota.
 - Pausa con tecla P y pausa automática al perder foco la pestaña.
-- Animación de explosión de 4 frames (`EXPLOSION_FRAMES`, `EXPLOSION_DURATION = 150` ms) al romper un ladrillo.
 - Pantallas dentro del canvas: cargando, inicio, pausa, game over y victoria. Reinicio desde game over y victoria.
 - HUD con puntuación y vidas.
 - Créditos de sprites en pie de página HTML bajo el canvas: "Sprites por Petraheim".
@@ -28,6 +27,7 @@
 - Sonido (`assets/sounds/ball-bounce.mp3` y `assets/sounds/break-sound.mp3` existen pero no se usan todavía).
 - Varios niveles.
 - Ladrillos `gray` (resistentes o indestructibles).
+- Animación de explosión al romper un ladrillo (`EXPLOSION_FRAMES`, `EXPLOSION_DURATION`); en este spec el ladrillo solo desaparece.
 - Power-ups.
 - Aceleración progresiva de la pelota.
 - Persistencia (récord, ajustes).
@@ -62,7 +62,6 @@ const state = {
   paddle: { x },                  // borde izquierdo; y fija en PADDLE.y
   ball: { x, y, vx, vy },         // centro de la pelota; velocidad en px/s
   bricks: [ /* { x, y, color, points, alive } */ ],
-  explosions: [ /* { x, y, color, start } */ ],  // start = timestamp ms
   input: { left: false, right: false, mouseX: null },
 };
 ```
@@ -82,31 +81,29 @@ Convenciones:
 4. Pelota: estado `serve` pegada a la paleta, lanzamiento con espacio o clic, movimiento, rebote en paredes laterales y techo (bajo el HUD). Si cae bajo la paleta vuelve a `serve`. Prueba: lanzar y ver rebotes.
 5. Rebote en paleta con ángulo según punto de impacto (centro vertical, bordes hasta 60°), manteniendo la velocidad constante. Prueba: golpear con el centro y con los bordes.
 6. Ladrillos: generar la rejilla de 6×10 desde `ROWS` y `BRICK`, dibujarlos con `drawSprite(ctx, 'block_<color>', ...)`. Colisión pelota-ladrillo (AABB, invertir `vx` o `vy` según el lado de menor penetración, un ladrillo por frame). Prueba: los ladrillos desaparecen al golpearlos.
-7. Explosiones: al romper un ladrillo añadir entrada a `state.explosions` y dibujar el frame `Math.floor(elapsed / (EXPLOSION_DURATION / 4))` con `drawFrame`; eliminarla al pasar `EXPLOSION_DURATION`. Prueba: ver la animación del color correcto.
-8. Puntuación y vidas: sumar `points` al romper, restar vida al perder la pelota, HUD con puntuación (izquierda) y vidas (derecha). `gameover` con 0 vidas, `win` sin ladrillos vivos. Espacio o clic en esas pantallas reinicia (puntuación 0, 3 vidas, rejilla completa). Prueba: perder 3 vidas y ganar.
-9. Pausa: tecla P alterna `paused` en `serve`/`playing`; evento `blur` y `visibilitychange` (oculta) pausan. Overlay "PAUSA" sobre el juego congelado. Prueba: pulsar P y cambiar de pestaña.
+7. Puntuación y vidas: sumar `points` al romper, restar vida al perder la pelota, HUD con puntuación (izquierda) y vidas (derecha). `gameover` con 0 vidas, `win` sin ladrillos vivos. Espacio o clic en esas pantallas reinicia (puntuación 0, 3 vidas, rejilla completa). Prueba: perder 3 vidas y ganar.
+8. Pausa: tecla P alterna `paused` en `serve`/`playing`; evento `blur` y `visibilitychange` (oculta) pausan. Overlay "PAUSA" sobre el juego congelado. Prueba: pulsar P y cambiar de pestaña.
 
 ## Criterios de aceptación
 
-- [ ] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
-- [ ] No hay dependencias externas: ningún `<script>` ni `<link>` apunta fuera del repo.
-- [ ] La paleta, la pelota y los ladrillos se dibujan con sprites del spritesheet, no con formas.
-- [ ] Si `assets/spritesheet-breakout.png` no carga, se muestra un mensaje de error en el canvas.
-- [ ] El canvas se escala manteniendo 4:3 al redimensionar la ventana, sin barras de scroll.
-- [ ] La paleta se mueve con flechas, con A/D y con el ratón, y nunca sale del canvas.
-- [ ] La pelota empieza pegada a la paleta y sale al pulsar espacio o hacer clic.
-- [ ] La pelota rebota en paredes laterales y techo; golpear el centro de la paleta la manda casi vertical y los bordes con más ángulo.
-- [ ] La rapidez de la pelota es la misma tras cualquier rebote.
-- [ ] Hay 60 ladrillos en 6 filas de color: red, magenta, hotpink, yellow, cyan, green (de arriba abajo).
-- [ ] Romper un ladrillo red suma 60 puntos y uno green suma 10.
-- [ ] Al romper un ladrillo se ve una animación de 4 frames de su color durante ~150 ms.
-- [ ] El HUD muestra puntuación y vidas en todo momento durante la partida.
-- [ ] Perder la pelota resta 1 vida y la devuelve a la paleta; con 0 vidas aparece la pantalla de game over.
-- [ ] Romper los 60 ladrillos muestra la pantalla de victoria.
-- [ ] Desde game over y victoria, espacio o clic reinicia con 0 puntos, 3 vidas y la rejilla completa.
-- [ ] La tecla P pausa y reanuda; cambiar de pestaña pausa el juego.
-- [ ] Bajo el canvas aparece el texto "Sprites por Petraheim".
-- [ ] No se reproduce ningún sonido.
+- [x] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
+- [x] No hay dependencias externas: ningún `<script>` ni `<link>` apunta fuera del repo.
+- [x] La paleta, la pelota y los ladrillos se dibujan con sprites del spritesheet, no con formas.
+- [x] Si `assets/spritesheet-breakout.png` no carga, se muestra un mensaje de error en el canvas.
+- [x] El canvas se escala manteniendo 4:3 al redimensionar la ventana, sin barras de scroll.
+- [x] La paleta se mueve con flechas, con A/D y con el ratón, y nunca sale del canvas.
+- [x] La pelota empieza pegada a la paleta y sale al pulsar espacio o hacer clic.
+- [x] La pelota rebota en paredes laterales y techo; golpear el centro de la paleta la manda casi vertical y los bordes con más ángulo.
+- [x] La rapidez de la pelota es la misma tras cualquier rebote.
+- [x] Hay 60 ladrillos en 6 filas de color: red, magenta, hotpink, yellow, cyan, green (de arriba abajo).
+- [x] Romper un ladrillo red suma 60 puntos y uno green suma 10.
+- [x] El HUD muestra puntuación y vidas en todo momento durante la partida.
+- [x] Perder la pelota resta 1 vida y la devuelve a la paleta; con 0 vidas aparece la pantalla de game over.
+- [x] Romper los 60 ladrillos muestra la pantalla de victoria.
+- [x] Desde game over y victoria, espacio o clic reinicia con 0 puntos, 3 vidas y la rejilla completa.
+- [x] La tecla P pausa y reanuda; cambiar de pestaña pausa el juego.
+- [x] Bajo el canvas aparece el texto "Sprites por Petraheim".
+- [x] No se reproduce ningún sonido.
 
 ## Decisiones
 
@@ -120,7 +117,7 @@ Convenciones:
 - **No:** aceleración progresiva. Otro spec si se quiere más dificultad.
 - **Sí:** 1 nivel, 3 vidas, puntuación por fila.
 - **No:** ladrillos `gray`. Requieren estado de vida o reglas de victoria especiales.
-- **Sí:** explosión de 4 frames. Los frames ya están mapeados en el helper.
+- **No:** animación de explosión en este spec. Decisión del usuario durante la implementación; los ladrillos solo desaparecen. Los frames siguen mapeados en el helper para un spec posterior.
 - **No:** sonido en este spec. Decisión del usuario; los MP3 quedan para un spec posterior.
 - **No:** persistencia. Récord en localStorage queda para otro spec.
 - **Sí:** pausa con P y pausa automática al perder foco. Evita perder vidas al cambiar de pestaña.
@@ -142,6 +139,7 @@ Convenciones:
 - Sonido.
 - Varios niveles.
 - Ladrillos `gray`.
+- Animación de explosión de ladrillos.
 - Power-ups.
 - Aceleración de la pelota.
 - Persistencia de récord o ajustes.
