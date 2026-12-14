@@ -1,6 +1,6 @@
 # SPEC 04 — Cinco niveles con patrones de color, velocidad propia y ladrillo gris de multibola
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02, SPEC 03
 > **Fecha:** 2026-12-14
 > **Objetivo:** El juego tiene 5 niveles seguidos, cada uno con su patrón de ladrillos y su velocidad de pelota, y los ladrillos grises liberan una pelota extra al romperse.
