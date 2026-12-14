@@ -130,26 +130,26 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
-- [ ] `index.html`, `style.css` y `assets/spritesheet.js` no tienen cambios (`git diff` vacío para esos archivos).
-- [ ] Desde `start`, espacio o clic muestra `NIVEL 1` con el nombre `Arcoíris` sobre su rejilla; otro espacio o clic pasa a `serve`.
-- [ ] Cada uno de los 5 niveles muestra exactamente el patrón de su mapa en `LEVELS`, con huecos donde hay `.`.
-- [ ] La rapidez de la pelota en cada nivel es la de su `speed` (comprobable en consola con `Math.hypot(state.balls[0].vx, state.balls[0].vy)`).
-- [ ] El nivel 4 es más lento que el nivel 3 y el nivel 5 es el más rápido.
-- [ ] Al romper el último ladrillo de los niveles 1–4, tras las explosiones aparece `levelstart` del nivel siguiente.
-- [ ] Puntos y vidas se conservan al pasar de nivel; la paleta vuelve al centro.
-- [ ] Al completar el nivel 5 aparece la pantalla de victoria.
-- [ ] Desde `win` o `gameover`, espacio o clic vuelve a `NIVEL 1` con 0 puntos y 3 vidas.
-- [ ] El HUD muestra `NIVEL N` centrado durante el juego; con M activo, `SILENCIO` se ve sin solaparse con `NIVEL N` ni con `VIDAS`.
-- [ ] Romper un ladrillo gris suma 100 puntos.
-- [ ] Romper un ladrillo gris con 1 o 2 pelotas en juego crea una pelota nueva que sale hacia abajo desde ese ladrillo.
-- [ ] Con 3 pelotas en juego, romper un ladrillo gris no crea pelota.
-- [ ] Todas las pelotas rebotan en paredes, techo, paleta y ladrillos, y rompen ladrillos.
-- [ ] Si cae una pelota y quedan otras, no se pierde vida.
-- [ ] Al caer la última pelota se pierde una vida y se vuelve a `serve` con una sola pelota en la paleta.
-- [ ] Al romper el último ladrillo con varias pelotas en juego, todas desaparecen durante `clearing`.
-- [ ] Con varias pelotas, en un mismo frame suena como mucho un sonido.
-- [ ] P pausa y reanuda con varias pelotas; todas quedan congeladas en la pausa.
+- [X] Servido con `python -m http.server`, `http://localhost:8000` carga sin errores en consola.
+- [X] `index.html`, `style.css` y `assets/spritesheet.js` no tienen cambios (`git diff` vacío para esos archivos).
+- [X] Desde `start`, espacio o clic muestra `NIVEL 1` con el nombre `Arcoíris` sobre su rejilla; otro espacio o clic pasa a `serve`.
+- [X] Cada uno de los 5 niveles muestra exactamente el patrón de su mapa en `LEVELS`, con huecos donde hay `.`.
+- [X] La rapidez de la pelota en cada nivel es la de su `speed` (comprobable en consola con `Math.hypot(state.balls[0].vx, state.balls[0].vy)`).
+- [X] El nivel 4 es más lento que el nivel 3 y el nivel 5 es el más rápido.
+- [X] Al romper el último ladrillo de los niveles 1–4, tras las explosiones aparece `levelstart` del nivel siguiente.
+- [X] Puntos y vidas se conservan al pasar de nivel; la paleta vuelve al centro.
+- [X] Al completar el nivel 5 aparece la pantalla de victoria.
+- [X] Desde `win` o `gameover`, espacio o clic vuelve a `NIVEL 1` con 0 puntos y 3 vidas.
+- [X] El HUD muestra `NIVEL N` centrado durante el juego; con M activo, `SILENCIO` se ve sin solaparse con `NIVEL N` ni con `VIDAS`.
+- [X] Romper un ladrillo gris suma 100 puntos.
+- [X] Romper un ladrillo gris con 1 o 2 pelotas en juego crea una pelota nueva que sale hacia abajo desde ese ladrillo.
+- [X] Con 3 pelotas en juego, romper un ladrillo gris no crea pelota.
+- [X] Todas las pelotas rebotan en paredes, techo, paleta y ladrillos, y rompen ladrillos.
+- [X] Si cae una pelota y quedan otras, no se pierde vida.
+- [X] Al caer la última pelota se pierde una vida y se vuelve a `serve` con una sola pelota en la paleta.
+- [X] Al romper el último ladrillo con varias pelotas en juego, todas desaparecen durante `clearing`.
+- [X] Con varias pelotas, en un mismo frame suena como mucho un sonido.
+- [X] P pausa y reanuda con varias pelotas; todas quedan congeladas en la pausa.
 
 ## Decisiones
 

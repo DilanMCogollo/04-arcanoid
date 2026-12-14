@@ -9,18 +9,67 @@ const SPRITESHEET_URL = 'assets/spritesheet-breakout.png';
 const MAX_DT = 0.05;              // s; evita saltos tras pausas o pestañas en segundo plano
 const HUD_HEIGHT = 40;            // franja superior para puntuación y vidas
 const PADDLE = { w: 120, h: 14, y: 560, speed: 480 };   // speed en px/s (teclado)
-const BALL = { size: 12, speed: 360 };                  // px/s, constante
+const BALL = { size: 12 };                              // rapidez: LEVELS[state.level].speed
 const LAUNCH_ANGLE = Math.PI / 6;                       // 30° respecto a la vertical
 const MAX_BOUNCE_ANGLE = Math.PI / 3;                   // 60°
 const LIVES = 3;
+const MAX_BALLS = 3;
+const EXTRA_BALL_MAX_ANGLE = Math.PI / 4;   // 45° a cada lado de la vertical, hacia abajo
 const BRICK = { cols: 10, w: 70, h: 24, gap: 4, top: 80, left: 32 };
-const ROWS = [                    // de arriba abajo
-  { color: 'red',     points: 60 },
-  { color: 'magenta', points: 50 },
-  { color: 'hotpink', points: 40 },
-  { color: 'yellow',  points: 30 },
-  { color: 'cyan',    points: 20 },
-  { color: 'green',   points: 10 },
+
+// Letra del mapa -> color del sprite ('.' = hueco)
+const BRICK_COLORS = {
+  R: 'red', M: 'magenta', P: 'hotpink', A: 'yellow', C: 'cyan', V: 'green', G: 'gray',
+};
+
+const COLOR_POINTS = {
+  red: 60, magenta: 50, hotpink: 40, yellow: 30, cyan: 20, green: 10, gray: 100,
+};
+
+// Cada mapa: hasta 8 filas de 10 caracteres, de arriba abajo. speed en px/s.
+const LEVELS = [
+  { name: 'Arcoíris', speed: 300, map: [
+    'RRRRRRRRRR',
+    'MMMMMMMMMM',
+    'PPPPGGPPPP',
+    'AAAAAAAAAA',
+    'CCCCCCCCCC',
+    'VVVVVVVVVV',
+  ] },
+  { name: 'Tablero', speed: 360, map: [
+    'RARARARARA',
+    'ARARARARAR',
+    'CMCMGGCMCM',
+    'MCMCMCMCMC',
+    'VPVPVPVPVP',
+    'PVPVPVPVPV',
+  ] },
+  { name: 'Pirámide', speed: 420, map: [
+    '....RR....',
+    '...MMMM...',
+    '..PPGGPP..',
+    '.AAAAAAAA.',
+    'CCCCCCCCCC',
+    'VVVVVVVVVV',
+  ] },
+  { name: 'Columnas', speed: 330, map: [
+    'RM.CVVC.MR',
+    'RM.CVVC.MR',
+    'RM.CGGC.MR',
+    'RM.CVVC.MR',
+    'RM.CVVC.MR',
+    'RM.CVVC.MR',
+    'RM.CVVC.MR',
+    'RM.CVVC.MR',
+  ] },
+  { name: 'Fortaleza', speed: 480, map: [
+    'GRRRRRRRRG',
+    'RMMMMMMMMR',
+    'RMPPPPPPMR',
+    'RMPAAAAPMR',
+    'RMPACCAPMR',
+    'VVVVGGVVVV',
+  ] },
 ];
 const EXPLOSION_FRAME_MS = EXPLOSION_DURATION;      // 150 ms por frame (del helper)
 const EXPLOSION_TOTAL_MS = EXPLOSION_FRAME_MS * 4;  // 600 ms
@@ -30,15 +79,23 @@ const SOUND_URLS = {
   break:  'assets/sounds/break-sound.mp3',
 };
 
-function createBricks() {
+// Pelota quieta; en 'serve' stickBallToPaddle la coloca sobre la paleta.
+function newBall() {
+  return { x: 0, y: 0, vx: 0, vy: 0 };
+}
+
+// Crea los ladrillos del mapa del nivel. '.' y letras desconocidas no crean ladrillo.
+function createBricks(levelIndex) {
   const bricks = [];
-  ROWS.forEach((row, r) => {
-    for (let c = 0; c < BRICK.cols; c++) {
+  LEVELS[levelIndex].map.forEach((row, r) => {
+    for (let c = 0; c < Math.min(row.length, BRICK.cols); c++) {
+      const color = BRICK_COLORS[row[c]];
+      if (!color) continue;
       bricks.push({
         x: BRICK.left + c * (BRICK.w + BRICK.gap),
         y: BRICK.top + r * (BRICK.h + BRICK.gap),
-        color: row.color,
-        points: row.points,
+        color,
+        points: COLOR_POINTS[color],
         alive: true,
       });
     }
@@ -46,17 +103,23 @@ function createBricks() {
   return bricks;
 }
 
+// Rapidez de todas las pelotas en el nivel actual (px/s).
+function ballSpeed() {
+  return LEVELS[state.level].speed;
+}
+
 // ---------------------------------------------------------------------------
 // Estado
 // ---------------------------------------------------------------------------
 
 const state = {
-  screen: 'loading',  // 'loading' | 'error' | 'start' | 'serve' | 'playing' | 'paused' | 'clearing' | 'gameover' | 'win'
+  screen: 'loading',  // 'loading' | 'error' | 'start' | 'levelstart' | 'serve' | 'playing' | 'paused' | 'clearing' | 'gameover' | 'win'
   score: 0,
   lives: LIVES,
+  level: 0,                                // índice en LEVELS; el HUD muestra level + 1
   paddle: { x: (WIDTH - PADDLE.w) / 2 },   // borde izquierdo; y fija en PADDLE.y
-  ball: { x: 0, y: 0, vx: 0, vy: 0 },      // centro de la pelota; velocidad en px/s
-  bricks: createBricks(),                  // { x, y, color, points, alive }
+  balls: [newBall()],                      // { x, y, vx, vy } — centro; velocidad en px/s
+  bricks: createBricks(0),                 // { x, y, color, points, alive }
   explosions: [],                          // { x, y, color, elapsed } — elapsed en ms
   prevScreen: null,                        // pantalla a la que vuelve 'paused' al reanudar
   muted: false,                            // alterna con la tecla M; no persiste
@@ -118,19 +181,29 @@ const LEFT_KEYS = ['ArrowLeft', 'a', 'A'];
 const RIGHT_KEYS = ['ArrowRight', 'd', 'D'];
 
 function onAction() {
-  if (state.screen === 'start') state.screen = 'serve';
+  if (state.screen === 'start') resetGame();
+  else if (state.screen === 'levelstart') state.screen = 'serve';
   else if (state.screen === 'serve') launchBall();
   else if (state.screen === 'gameover' || state.screen === 'win') resetGame();
 }
 
-// Nueva partida: 0 puntos, vidas completas, rejilla completa y pelota en la paleta.
+// Nueva partida: 0 puntos, vidas completas y nivel 1.
 function resetGame() {
   state.score = 0;
   state.lives = LIVES;
-  state.bricks = createBricks();
+  startLevel(0);
+}
+
+// Prepara un nivel: su rejilla, paleta centrada y una pelota sobre ella.
+// Puntos y vidas no cambian. Muestra la pantalla 'levelstart'.
+function startLevel(levelIndex) {
+  state.level = levelIndex;
+  state.bricks = createBricks(levelIndex);
   state.explosions = [];
   state.paddle.x = (WIDTH - PADDLE.w) / 2;
-  state.screen = 'serve';
+  state.balls = [newBall()];
+  stickBallToPaddle();
+  state.screen = 'levelstart';
 }
 
 function pause() {
@@ -203,9 +276,10 @@ function updatePaddle(dt) {
   paddle.x = Math.max(0, Math.min(WIDTH - PADDLE.w, paddle.x));
 }
 
-// En 'serve' la pelota va pegada al centro de la paleta, apoyada encima.
+// En 'serve' hay una sola pelota, pegada al centro de la paleta, apoyada encima.
 function stickBallToPaddle() {
-  const { ball, paddle } = state;
+  const { paddle } = state;
+  const ball = state.balls[0];
   ball.x = paddle.x + PADDLE.w / 2;
   ball.y = PADDLE.y - BALL.size / 2;
   ball.vx = 0;
@@ -215,16 +289,17 @@ function stickBallToPaddle() {
 // Sale hacia arriba con LAUNCH_ANGLE, hacia la izquierda o la derecha al azar.
 function launchBall() {
   const side = Math.random() < 0.5 ? -1 : 1;
-  state.ball.vx = side * BALL.speed * Math.sin(LAUNCH_ANGLE);
-  state.ball.vy = -BALL.speed * Math.cos(LAUNCH_ANGLE);
+  const ball = state.balls[0];
+  ball.vx = side * ballSpeed() * Math.sin(LAUNCH_ANGLE);
+  ball.vy = -ballSpeed() * Math.cos(LAUNCH_ANGLE);
   state.screen = 'playing';
 }
 
 // El ángulo de salida depende del punto de impacto: centro = vertical,
-// bordes = MAX_BOUNCE_ANGLE. La rapidez se mantiene en BALL.speed.
+// bordes = MAX_BOUNCE_ANGLE. La rapidez se mantiene en la del nivel.
 // Devuelve true si hubo rebote.
-function bounceOffPaddle() {
-  const { ball, paddle } = state;
+function bounceOffPaddle(ball) {
+  const { paddle } = state;
   const r = BALL.size / 2;
 
   if (ball.vy <= 0) return false;   // solo cuando baja
@@ -234,16 +309,15 @@ function bounceOffPaddle() {
   const offset = (ball.x - (paddle.x + PADDLE.w / 2)) / (PADDLE.w / 2);
   const angle = Math.max(-1, Math.min(1, offset)) * MAX_BOUNCE_ANGLE;
 
-  ball.vx = BALL.speed * Math.sin(angle);
-  ball.vy = -BALL.speed * Math.cos(angle);
+  ball.vx = ballSpeed() * Math.sin(angle);
+  ball.vy = -ballSpeed() * Math.cos(angle);
   ball.y = PADDLE.y - r;
   return true;
 }
 
 // Colisión AABB pelota-ladrillo, como mucho un ladrillo por frame. Rebota en el
 // eje de menor penetración y saca la pelota del ladrillo por ese lado.
-function hitBrick() {
-  const { ball } = state;
+function hitBrick(ball) {
   const r = BALL.size / 2;
 
   for (const brick of state.bricks) {
@@ -271,50 +345,75 @@ function hitBrick() {
   return null;
 }
 
-function updateBall(dt) {
-  const { ball } = state;
+// Pelota extra: nace en el centro del ladrillo y sale hacia abajo con un ángulo
+// al azar en ±EXTRA_BALL_MAX_ANGLE respecto a la vertical, a la rapidez del nivel.
+function extraBall(brick) {
+  const angle = (Math.random() * 2 - 1) * EXTRA_BALL_MAX_ANGLE;
+  return {
+    x: brick.x + BRICK.w / 2,
+    y: brick.y + BRICK.h / 2,
+    vx: ballSpeed() * Math.sin(angle),
+    vy: ballSpeed() * Math.cos(angle),
+  };
+}
+
+// Mueve todas las pelotas. Como mucho un sonido por frame entre todas:
+// la rotura de ladrillo tiene prioridad sobre el rebote.
+function updateBalls(dt) {
   const r = BALL.size / 2;
-
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-
-  // Como mucho un sonido por frame: la rotura de ladrillo tiene prioridad sobre el rebote.
   let bounced = false;
+  let brokeAny = false;
+  const spawned = [];   // pelotas extra de ladrillos grises; se añaden tras recorrer todas
 
-  // Paredes laterales
-  if (ball.x - r < 0) {
-    ball.x = r;
-    ball.vx = Math.abs(ball.vx);
-    bounced = true;
-  } else if (ball.x + r > WIDTH) {
-    ball.x = WIDTH - r;
-    ball.vx = -Math.abs(ball.vx);
-    bounced = true;
-  }
+  for (const ball of state.balls) {
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
 
-  // Techo (bajo el HUD)
-  if (ball.y - r < HUD_HEIGHT) {
-    ball.y = HUD_HEIGHT + r;
-    ball.vy = Math.abs(ball.vy);
-    bounced = true;
-  }
-
-  const broken = hitBrick();
-  if (broken) {
-    playSound('break');
-    state.score += broken.points;
-    state.explosions.push({ x: broken.x, y: broken.y, color: broken.color, elapsed: 0 });
-    if (!state.bricks.some((b) => b.alive)) {
-      state.screen = 'clearing';  // pelota oculta y quieta hasta que acaben las explosiones
-      return;
+    // Paredes laterales
+    if (ball.x - r < 0) {
+      ball.x = r;
+      ball.vx = Math.abs(ball.vx);
+      bounced = true;
+    } else if (ball.x + r > WIDTH) {
+      ball.x = WIDTH - r;
+      ball.vx = -Math.abs(ball.vx);
+      bounced = true;
     }
-  }
-  if (bounceOffPaddle()) bounced = true;
-  if (bounced && !broken) playSound('bounce');
 
-  // Pelota perdida: sale por debajo del canvas
-  if (ball.y - r > HEIGHT) {
+    // Techo (bajo el HUD)
+    if (ball.y - r < HUD_HEIGHT) {
+      ball.y = HUD_HEIGHT + r;
+      ball.vy = Math.abs(ball.vy);
+      bounced = true;
+    }
+
+    const broken = hitBrick(ball);
+    if (broken) {
+      brokeAny = true;
+      state.score += broken.points;
+      state.explosions.push({ x: broken.x, y: broken.y, color: broken.color, elapsed: 0 });
+      if (!state.bricks.some((b) => b.alive)) {
+        playSound('break');
+        state.screen = 'clearing';  // pelotas ocultas y quietas hasta que acaben las explosiones
+        return;
+      }
+      if (broken.color === 'gray' && state.balls.length + spawned.length < MAX_BALLS) {
+        spawned.push(extraBall(broken));
+      }
+    }
+    if (bounceOffPaddle(ball)) bounced = true;
+  }
+
+  state.balls.push(...spawned);
+
+  if (brokeAny) playSound('break');
+  else if (bounced) playSound('bounce');
+
+  // Pelotas perdidas: salen por debajo del canvas. Solo se pierde vida con la última.
+  state.balls = state.balls.filter((ball) => ball.y - r <= HEIGHT);
+  if (state.balls.length === 0) {
     state.lives--;
+    state.balls = [newBall()];
     state.screen = state.lives > 0 ? 'serve' : 'gameover';
   }
 }
@@ -328,14 +427,17 @@ function updateExplosions(dt) {
 function update(dt) {
   if (state.screen === 'clearing') {
     updateExplosions(dt);
-    if (state.explosions.length === 0) state.screen = 'win';
+    if (state.explosions.length === 0) {
+      if (state.level < LEVELS.length - 1) startLevel(state.level + 1);
+      else state.screen = 'win';
+    }
     return;
   }
   if (!isInGame()) return;
   updateExplosions(dt);
   updatePaddle(dt);
 
-  if (state.screen === 'playing') updateBall(dt);
+  if (state.screen === 'playing') updateBalls(dt);
   if (state.screen === 'serve') stickBallToPaddle();
 }
 
@@ -359,16 +461,15 @@ function drawHud() {
   ctx.fillText(`PUNTOS ${state.score}`, 16, HUD_HEIGHT / 2);
   ctx.textAlign = 'right';
   ctx.fillText(`VIDAS ${state.lives}`, WIDTH - 16, HUD_HEIGHT / 2);
-  if (state.muted) {
-    ctx.textAlign = 'center';
-    ctx.fillText('SILENCIO', WIDTH / 2, HUD_HEIGHT / 2);
-  }
+  ctx.textAlign = 'center';
+  ctx.fillText(`NIVEL ${state.level + 1}`, WIDTH / 2, HUD_HEIGHT / 2);
+  if (state.muted) ctx.fillText('SILENCIO', 600, HUD_HEIGHT / 2);
 
   ctx.fillStyle = '#333';
   ctx.fillRect(0, HUD_HEIGHT - 1, WIDTH, 1);
 }
 
-function drawGame(showBall = true) {
+function drawGame(showBalls = true) {
   for (const brick of state.bricks) {
     if (brick.alive) drawSprite(ctx, `block_${brick.color}`, brick.x, brick.y, BRICK.w, BRICK.h);
   }
@@ -377,8 +478,10 @@ function drawGame(showBall = true) {
     drawFrame(ctx, EXPLOSION_FRAMES[explosion.color][frame], explosion.x, explosion.y, BRICK.w, BRICK.h);
   }
   drawSprite(ctx, 'paddle', state.paddle.x, PADDLE.y, PADDLE.w, PADDLE.h);
-  if (showBall) {
-    drawSprite(ctx, 'ball', state.ball.x - BALL.size / 2, state.ball.y - BALL.size / 2, BALL.size, BALL.size);
+  if (showBalls) {
+    for (const ball of state.balls) {
+      drawSprite(ctx, 'ball', ball.x - BALL.size / 2, ball.y - BALL.size / 2, BALL.size, BALL.size);
+    }
   }
   drawHud();
 }
@@ -406,6 +509,14 @@ function render() {
     case 'start':
       drawCenteredText('ARKANOID', HEIGHT / 2 - 40, 48, '#fff');
       drawCenteredText('Pulsa espacio o haz clic para empezar', HEIGHT / 2 + 20, 20, '#aaa');
+      break;
+    case 'levelstart':
+      drawGame();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fillRect(0, HUD_HEIGHT, WIDTH, HEIGHT - HUD_HEIGHT);
+      drawCenteredText(`NIVEL ${state.level + 1}`, HEIGHT / 2 - 50, 48, '#fff');
+      drawCenteredText(LEVELS[state.level].name, HEIGHT / 2 + 5, 28, '#ff5');
+      drawCenteredText('Pulsa espacio o haz clic para empezar', HEIGHT / 2 + 50, 20, '#aaa');
       break;
     case 'serve':
     case 'playing':
